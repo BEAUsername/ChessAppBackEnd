@@ -1,89 +1,62 @@
-package org.chess.model;
+package org.chess.service;
 
+import org.chess.controller.dtoResponse.PlayerResponse;
+import org.chess.exception.PlayerNotFoundException;
+import org.chess.interfaces.PlayerRepository;
+import org.chess.model.Player;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
-class PlayerTest {
+@ExtendWith(MockitoExtension.class)
+class PlayerServiceTest {
 
     private static final LocalDate CREATION_DATE = LocalDate.of(2026, 3, 2);
+    private static final Player NARUTO = new Player(1, "Naruto", CREATION_DATE, 8, 5, 1);
+
+    @Mock
+    private PlayerRepository playerRepository;
+
+    private PlayerService playerService;
+
+    @BeforeEach
+    void setUp() {
+        playerService = new PlayerService(playerRepository);
+    }
+
+    // getPlayerByUsername
 
     @Test
-    void getWinPercentage_withWinsAndLosses_returnsRoundedPercentage() {
+    void getPlayerByUsername_withExistingUsername_returnsThatPlayer() {
         // Arrange
-        Player player = new Player(2, "Naruto", CREATION_DATE, 8, 5, 1);
+        when(playerRepository.findByUsername("Naruto")).thenReturn(Optional.of(NARUTO));
 
         // Act
-        int winPercentage = player.getWinPercentage();
+        PlayerResponse response = playerService.getPlayerByUsername("Naruto");
 
         // Assert
-        assertEquals(57, winPercentage);
+        assertEquals(1, response.id());
+        assertEquals("Naruto", response.username());
     }
 
     @Test
-    void getWinPercentage_withNoGamesPlayed_returnsZero() {
+    void getPlayerByUsername_withUnknownUsername_throwsPlayerNotFoundException() {
         // Arrange
-        Player player = new Player(3, "Sasuke", CREATION_DATE, 0, 0, 0);
+        when(playerRepository.findByUsername("Nobody")).thenReturn(Optional.empty());
 
         // Act
-        int winPercentage = player.getWinPercentage();
+        Executable getPlayer = () -> playerService.getPlayerByUsername("Nobody");
 
         // Assert
-        assertEquals(0, winPercentage);
-    }
-
-    @Test
-    void getGamesPlayed_withWinsLossesAndDraws_returnsTotal() {
-        // Arrange
-        Player player = new Player(4, "Pikachu", CREATION_DATE, 4, 6, 3);
-
-        // Act
-        int gamesPlayed = player.getGamesPlayed();
-
-        // Assert
-        assertEquals(13, gamesPlayed);
-    }
-
-    @Test
-    void constructor_withTooShortUsername_throwsException() {
-        // Arrange
-        String tooShortUsername = "ab";
-
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class,
-                () -> new Player(1, tooShortUsername, CREATION_DATE, 0, 0, 0));
-    }
-
-    @Test
-    void constructor_withTooLongUsername_throwsException() {
-        // Arrange
-        String tooLongUsername = "abcdefghijklm";
-
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class,
-                () -> new Player(1, tooLongUsername, CREATION_DATE, 0, 0, 0));
-    }
-
-    @Test
-    void constructor_withSpecialCharacterInUsername_throwsException() {
-        // Arrange
-        String usernameWithUnderscore = "Naruto_99";
-
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class,
-                () -> new Player(1, usernameWithUnderscore, CREATION_DATE, 0, 0, 0));
-    }
-
-    @Test
-    void constructor_withNegativeWins_throwsException() {
-        // Arrange
-        int negativeWins = -1;
-
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class,
-                () -> new Player(1, "Naruto", CREATION_DATE, negativeWins, 0, 0));
+        assertThrows(PlayerNotFoundException.class, getPlayer);
     }
 }

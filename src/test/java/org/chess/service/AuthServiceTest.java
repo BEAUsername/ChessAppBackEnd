@@ -9,6 +9,7 @@ import org.chess.model.Credentials;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,16 +18,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -52,17 +45,16 @@ class AuthServiceTest {
     void join_withValidData_savesPlayerWithHashedPassword() {
         // Arrange
         JoinRequest request = new JoinRequest(USERNAME, PASSWORD, BIRTH_DATE);
-        when(playerRepository.existsByUsername(USERNAME)).thenReturn(false);
         ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
+        when(playerRepository.existsByUsername(USERNAME)).thenReturn(false);
 
         // Act
         authService.join(request);
 
         // Assert
         verify(playerRepository).insert(eq(USERNAME), eq(LocalDate.now()), hashCaptor.capture(), eq(BIRTH_DATE));
-        String savedHash = hashCaptor.getValue();
-        assertNotEquals(PASSWORD, savedHash);
-        assertTrue(new BCryptPasswordEncoder().matches(PASSWORD, savedHash));
+        assertNotEquals(PASSWORD, hashCaptor.getValue());
+        assertTrue(new BCryptPasswordEncoder().matches(PASSWORD, hashCaptor.getValue()));
     }
 
     @Test
@@ -71,8 +63,11 @@ class AuthServiceTest {
         JoinRequest request = new JoinRequest(USERNAME, PASSWORD, BIRTH_DATE);
         when(playerRepository.existsByUsername(USERNAME)).thenReturn(true);
 
-        // Act and Assert
-        assertThrows(UsernameTakenException.class, () -> authService.join(request));
+        // Act
+        Executable join = () -> authService.join(request);
+
+        // Assert
+        assertThrows(UsernameTakenException.class, join);
         verify(playerRepository, never()).insert(any(), any(), any(), any());
     }
 
@@ -81,8 +76,11 @@ class AuthServiceTest {
         // Arrange
         JoinRequest request = new JoinRequest("ab", PASSWORD, BIRTH_DATE);
 
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class, () -> authService.join(request));
+        // Act
+        Executable join = () -> authService.join(request);
+
+        // Assert
+        assertThrows(IllegalArgumentException.class, join);
         verifyNoInteractions(playerRepository);
     }
 
@@ -91,8 +89,11 @@ class AuthServiceTest {
         // Arrange
         JoinRequest request = new JoinRequest(USERNAME, "short1", BIRTH_DATE);
 
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class, () -> authService.join(request));
+        // Act
+        Executable join = () -> authService.join(request);
+
+        // Assert
+        assertThrows(IllegalArgumentException.class, join);
         verifyNoInteractions(playerRepository);
     }
 
@@ -101,8 +102,11 @@ class AuthServiceTest {
         // Arrange
         JoinRequest request = new JoinRequest(USERNAME, PASSWORD, LocalDate.now().plusDays(1));
 
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class, () -> authService.join(request));
+        // Act
+        Executable join = () -> authService.join(request);
+
+        // Assert
+        assertThrows(IllegalArgumentException.class, join);
         verifyNoInteractions(playerRepository);
     }
 
@@ -111,8 +115,11 @@ class AuthServiceTest {
         // Arrange
         JoinRequest request = new JoinRequest(USERNAME, PASSWORD, null);
 
-        // Act and Assert
-        assertThrows(IllegalArgumentException.class, () -> authService.join(request));
+        // Act
+        Executable join = () -> authService.join(request);
+
+        // Assert
+        assertThrows(IllegalArgumentException.class, join);
         verifyNoInteractions(playerRepository);
     }
 
@@ -121,11 +128,12 @@ class AuthServiceTest {
     @Test
     void login_withCorrectPassword_returnsStoredUsername() {
         // Arrange
+        LoginRequest request = new LoginRequest("naruto", PASSWORD);
         when(playerRepository.findCredentialsByUsername("naruto"))
                 .thenReturn(Optional.of(new Credentials(USERNAME, PASSWORD_HASH)));
 
         // Act
-        String username = authService.login(new LoginRequest("naruto", PASSWORD));
+        String username = authService.login(request);
 
         // Assert
         assertEquals(USERNAME, username);
@@ -134,33 +142,42 @@ class AuthServiceTest {
     @Test
     void login_withWrongPassword_throwsInvalidLoginException() {
         // Arrange
+        LoginRequest request = new LoginRequest(USERNAME, "wrongPassword");
         when(playerRepository.findCredentialsByUsername(USERNAME))
                 .thenReturn(Optional.of(new Credentials(USERNAME, PASSWORD_HASH)));
-        LoginRequest request = new LoginRequest(USERNAME, "wrongPassword");
 
-        // Act and Assert
-        assertThrows(InvalidLoginException.class, () -> authService.login(request));
+        // Act
+        Executable login = () -> authService.login(request);
+
+        // Assert
+        assertThrows(InvalidLoginException.class, login);
     }
 
     @Test
     void login_withUnknownUsername_throwsInvalidLoginException() {
         // Arrange
-        when(playerRepository.findCredentialsByUsername("Nobody")).thenReturn(Optional.empty());
         LoginRequest request = new LoginRequest("Nobody", PASSWORD);
+        when(playerRepository.findCredentialsByUsername("Nobody")).thenReturn(Optional.empty());
 
-        // Act and Assert
-        assertThrows(InvalidLoginException.class, () -> authService.login(request));
+        // Act
+        Executable login = () -> authService.login(request);
+
+        // Assert
+        assertThrows(InvalidLoginException.class, login);
     }
 
     @Test
     void login_withAccountWithoutPassword_throwsInvalidLoginException() {
         // Arrange
+        LoginRequest request = new LoginRequest("OldPlayer", PASSWORD);
         when(playerRepository.findCredentialsByUsername("OldPlayer"))
                 .thenReturn(Optional.of(new Credentials("OldPlayer", null)));
-        LoginRequest request = new LoginRequest("OldPlayer", PASSWORD);
 
-        // Act and Assert
-        assertThrows(InvalidLoginException.class, () -> authService.login(request));
+        // Act
+        Executable login = () -> authService.login(request);
+
+        // Assert
+        assertThrows(InvalidLoginException.class, login);
     }
 
     @Test
@@ -168,8 +185,49 @@ class AuthServiceTest {
         // Arrange
         LoginRequest request = new LoginRequest(USERNAME, null);
 
-        // Act and Assert
-        assertThrows(InvalidLoginException.class, () -> authService.login(request));
+        // Act
+        Executable login = () -> authService.login(request);
+
+        // Assert
+        assertThrows(InvalidLoginException.class, login);
         verifyNoInteractions(playerRepository);
+    }
+
+    // join and login together
+
+    @Test
+    void join_thenLoginWithSamePassword_returnsUsername() {
+        // Arrange: join once, catch the hash it stored, and hand that same hash back at login
+        ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
+        when(playerRepository.existsByUsername(USERNAME)).thenReturn(false);
+        authService.join(new JoinRequest(USERNAME, PASSWORD, BIRTH_DATE));
+        verify(playerRepository).insert(eq(USERNAME), eq(LocalDate.now()), hashCaptor.capture(), eq(BIRTH_DATE));
+        when(playerRepository.findCredentialsByUsername(USERNAME))
+                .thenReturn(Optional.of(new Credentials(USERNAME, hashCaptor.getValue())));
+        LoginRequest request = new LoginRequest(USERNAME, PASSWORD);
+
+        // Act
+        String username = authService.login(request);
+
+        // Assert
+        assertEquals(USERNAME, username);
+    }
+
+    @Test
+    void join_thenLoginWithWrongPassword_throwsInvalidLoginException() {
+        // Arrange
+        ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
+        when(playerRepository.existsByUsername(USERNAME)).thenReturn(false);
+        authService.join(new JoinRequest(USERNAME, PASSWORD, BIRTH_DATE));
+        verify(playerRepository).insert(eq(USERNAME), eq(LocalDate.now()), hashCaptor.capture(), eq(BIRTH_DATE));
+        when(playerRepository.findCredentialsByUsername(USERNAME))
+                .thenReturn(Optional.of(new Credentials(USERNAME, hashCaptor.getValue())));
+        LoginRequest request = new LoginRequest(USERNAME, "wrongPassword");
+
+        // Act
+        Executable login = () -> authService.login(request);
+
+        // Assert
+        assertThrows(InvalidLoginException.class, login);
     }
 }

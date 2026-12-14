@@ -3,6 +3,7 @@ package org.chess.service;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -35,21 +36,28 @@ class TokenServiceTest {
 
     @Test
     void createToken_withUsername_putsUsernameInSubject() {
+        // Arrange
+        String username = "Naruto";
+
         // Act
-        Jwt jwt = jwtDecoder.decode(tokenService.createToken("Naruto"));
+        String token = tokenService.createToken(username);
 
         // Assert
-        assertEquals("Naruto", jwt.getSubject());
+        Jwt jwt = jwtDecoder.decode(token);
+        assertEquals(username, jwt.getSubject());
     }
 
     @Test
     void createToken_withUsername_expiresAfterOneHour() {
+        // Arrange
+        String username = "Naruto";
+
         // Act
-        Jwt jwt = jwtDecoder.decode(tokenService.createToken("Naruto"));
+        String token = tokenService.createToken(username);
 
         // Assert
-        Duration lifetime = Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt());
-        assertEquals(Duration.ofHours(1), lifetime);
+        Jwt jwt = jwtDecoder.decode(token);
+        assertEquals(Duration.ofHours(1), Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()));
     }
 
     @Test
@@ -58,8 +66,11 @@ class TokenServiceTest {
         JwtDecoder otherDecoder = createDecoder(createKey(OTHER_SECRET));
         String token = tokenService.createToken("Naruto");
 
-        // Act and Assert
-        assertThrows(JwtException.class, () -> otherDecoder.decode(token));
+        // Act
+        Executable decodeWithOtherSecret = () -> otherDecoder.decode(token);
+
+        // Assert
+        assertThrows(JwtException.class, decodeWithOtherSecret);
     }
 
     // Private helpers

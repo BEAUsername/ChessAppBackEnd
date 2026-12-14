@@ -15,8 +15,8 @@ import java.util.Optional;
 public class PlayerService {
 
     // Constants
-    private static final int PAGE_SIZE = 20;
-    private static final int MAX_PAGES = 5;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
 
     // Fields
     private final PlayerRepository playerRepository;
@@ -27,23 +27,17 @@ public class PlayerService {
     }
 
     // Public methods
-    public PlayerPageResponse getPlayerPage(String usernameSearch, int page) {
-        String text = cleanSearch(usernameSearch);
-        int totalMatches = playerRepository.countByUsernameContaining(text);
-        int totalPages = Math.min((totalMatches + PAGE_SIZE - 1) / PAGE_SIZE, MAX_PAGES);
+    public PlayerPageResponse getPlayerPage(String usernameSearch, int page, Integer size) {
+        String text = escapeWildcards(cleanSearch(usernameSearch));
+        int pageSize = cleanSize(size);
+
+        int totalElements = playerRepository.countByUsernameContaining(text);
+        int totalPages = (totalElements + pageSize - 1) / pageSize;
         int safePage = Math.max(0, Math.min(page, totalPages - 1));
-        int offset = safePage * PAGE_SIZE;
+        int offset = safePage * pageSize;
 
-        List<Player> players = playerRepository.findPage(text, PAGE_SIZE, offset);
-        return new PlayerPageResponse(toResponses(players), safePage, totalPages);
-    }
-
-    public PlayerResponse getPlayerById(int id) {
-        Optional<Player> player = playerRepository.findById(id);
-        if (player.isEmpty()) {
-            throw new PlayerNotFoundException(id);
-        }
-        return PlayerResponse.fromPlayer(player.get());
+        List<Player> players = playerRepository.findPage(text, pageSize, offset);
+        return new PlayerPageResponse(toResponses(players), safePage, pageSize, totalElements, totalPages);
     }
 
     public PlayerResponse getPlayerByUsername(String username) {
@@ -60,6 +54,22 @@ public class PlayerService {
             return "";
         }
         return usernameSearch.trim();
+    }
+
+    // A typed % or _ should be searched for literally, not used as a LIKE wildcard
+    private String escapeWildcards(String text) {
+        return text
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+    }
+
+    // No size asked for means the default; anything bigger than the maximum is cut down to it
+    private int cleanSize(Integer size) {
+        if (size == null || size < 1) {
+            return DEFAULT_PAGE_SIZE;
+        }
+        return Math.min(size, MAX_PAGE_SIZE);
     }
 
     private List<PlayerResponse> toResponses(List<Player> players) {

@@ -28,21 +28,6 @@ class JdbcPlayerRepository implements PlayerRepository {
 
     // Interface methods
     @Override
-    public List<Player> findAll() {
-        return jdbcClient.sql(SELECT_PLAYERS)
-                .query(this::toPlayer)
-                .list();
-    }
-
-    @Override
-    public Optional<Player> findById(int id) {
-        return jdbcClient.sql(SELECT_PLAYERS + " WHERE id = :id")
-                .param("id", id)
-                .query(this::toPlayer)
-                .optional();
-    }
-
-    @Override
     public Optional<Player> findByUsername(String username) {
         return jdbcClient.sql(SELECT_PLAYERS + " WHERE username = :username")
                 .param("username", username)
@@ -61,17 +46,10 @@ class JdbcPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public List<Player> findByUsernameContaining(String text) {
-        return jdbcClient.sql(SELECT_PLAYERS + " WHERE username LIKE :text")
-                .param("text", "%" + text + "%")
-                .query(this::toPlayer)
-                .list();
-    }
-
-    @Override
     public List<Player> findPage(String text, int limit, int offset) {
         return jdbcClient.sql(SELECT_PLAYERS
-                        + " WHERE username LIKE :text ORDER BY wins DESC, id ASC LIMIT :limit OFFSET :offset")
+                        + " WHERE username LIKE :text ESCAPE '!'"
+                        + " ORDER BY wins DESC, id ASC LIMIT :limit OFFSET :offset")
                 .param("text", "%" + text + "%")
                 .param("limit", limit)
                 .param("offset", offset)
@@ -81,7 +59,7 @@ class JdbcPlayerRepository implements PlayerRepository {
 
     @Override
     public int countByUsernameContaining(String text) {
-        return jdbcClient.sql("SELECT COUNT(*) FROM players WHERE username LIKE :text")
+        return jdbcClient.sql("SELECT COUNT(*) FROM players WHERE username LIKE :text ESCAPE '!'")
                 .param("text", "%" + text + "%")
                 .query(Integer.class)
                 .single();
