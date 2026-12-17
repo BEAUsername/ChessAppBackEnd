@@ -48,6 +48,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/players", "/api/players/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/chess/status", "/api/auth/me").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/join", "/api/auth/login").permitAll()
+                        // The handshake carries its token in the query string, not in a header,
+                        // so JwtHandshakeWebSockets checks it instead of this filter chain
+                        .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt -> { }))
