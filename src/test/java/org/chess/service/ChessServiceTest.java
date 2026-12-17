@@ -107,6 +107,49 @@ class ChessServiceTest {
     }
 
     @Test
+    void findMatch_whenYouAreAlreadyInAGame_sendsThatGameBack() {
+        // Arrange
+        chessService.findMatch(FIRST_PLAYER);
+        chessService.findMatch(SECOND_PLAYER);
+        clearInvocations(sessionRegistry);
+
+        // Act
+        chessService.findMatch(FIRST_PLAYER);
+
+        // Assert
+        verify(sessionRegistry).send(eq(FIRST_PLAYER), argThat(message -> "matched".equals(message.type())));
+    }
+
+    // reconnecting
+
+    @Test
+    void restoreGame_afterAReconnect_sendsTheGameBack() {
+        // Arrange
+        chessService.findMatch(FIRST_PLAYER);
+        chessService.findMatch(SECOND_PLAYER);
+        clearInvocations(sessionRegistry);
+
+        // Act
+        chessService.restoreGame(FIRST_PLAYER);
+
+        // Assert
+        verify(sessionRegistry).send(eq(FIRST_PLAYER), argThat(message -> "matched".equals(message.type())));
+    }
+
+    @Test
+    void restoreGame_whenYouAreNotInAGame_sendsNothing() {
+        // Arrange
+
+        // Act
+        chessService.restoreGame(FIRST_PLAYER);
+
+        // Assert
+        verifyNoInteractions(sessionRegistry);
+    }
+
+    // disconnecting
+
+    @Test
     void onDisconnect_takesThePlayerOutOfTheQueue() {
         // Arrange
         chessService.findMatch(FIRST_PLAYER);
@@ -130,20 +173,6 @@ class ChessServiceTest {
 
         // Assert
         assertNotNull(chessService.currentGameOf(FIRST_PLAYER));
-    }
-
-    @Test
-    void restoreGame_afterAReconnect_sendsTheGameBack() {
-        // Arrange
-        chessService.findMatch(FIRST_PLAYER);
-        chessService.findMatch(SECOND_PLAYER);
-        clearInvocations(sessionRegistry);
-
-        // Act
-        chessService.restoreGame(FIRST_PLAYER);
-
-        // Assert
-        verify(sessionRegistry).send(eq(FIRST_PLAYER), argThat(message -> "matched".equals(message.type())));
     }
 
     // moving
