@@ -28,16 +28,20 @@ public class ChessService {
 
     // Called when a player reconnects: if they were already in a game, give it back.
     public void restoreGame(String username) {
-        if (gameIdByPlayer.containsKey(username)) {
-            sendMatched(username);
-            sendState(username);
+        ChessGame game = currentGameOf(username);
+
+        if (game != null) {
+            sendMatched(username, game);
+            sendState(username, game);
         }
     }
 
     public void findMatch(String username) {
-        if (gameIdByPlayer.containsKey(username)) {
-            sendMatched(username);
-            sendState(username);
+        ChessGame runningGame = currentGameOf(username);
+
+        if (runningGame != null) {
+            sendMatched(username, runningGame);
+            sendState(username, runningGame);
             return;
         }
 
@@ -84,25 +88,26 @@ public class ChessService {
         }
 
         // Both players see the same new board
-        sendState(username);
-        sendState(game.opponentOf(username));
+        sendState(username, game);
+        sendState(game.opponentOf(username), game);
     }
 
     // The player who was waiting gets white
     private void createGame(String whitePlayer, String blackPlayer) {
         String gameId = UUID.randomUUID().toString();
-        gamesById.put(gameId, new ChessGame(gameId, whitePlayer, blackPlayer));
+        ChessGame game = new ChessGame(gameId, whitePlayer, blackPlayer);
+
+        gamesById.put(gameId, game);
         gameIdByPlayer.put(whitePlayer, gameId);
         gameIdByPlayer.put(blackPlayer, gameId);
 
-        sendMatched(whitePlayer);
-        sendMatched(blackPlayer);
-        sendState(whitePlayer);
-        sendState(blackPlayer);
+        sendMatched(whitePlayer, game);
+        sendMatched(blackPlayer, game);
+        sendState(whitePlayer, game);
+        sendState(blackPlayer, game);
     }
 
-    private void sendMatched(String username) {
-        ChessGame game = currentGameOf(username);
+    private void sendMatched(String username, ChessGame game) {
         sessionRegistry.send(username, ServerMessage.matched(
                 game.getGameId(),
                 game.colorOf(username).name(),
@@ -110,8 +115,7 @@ public class ChessService {
     }
 
     // Both players always get the same board, straight from the server
-    private void sendState(String username) {
-        ChessGame game = currentGameOf(username);
+    private void sendState(String username, ChessGame game) {
         sessionRegistry.send(username, ServerMessage.state(
                 game.getBoard(),
                 game.getTurn().name()));

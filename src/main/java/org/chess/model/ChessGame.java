@@ -1,7 +1,10 @@
 package org.chess.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 // One game between two players.
-// The board is an 8x8 grid. Row 0 is the top (black), row 7 the bottom (white).
+// The board has 8 rows and 8 columns. Row 0 is the top (black), row 7 the bottom (white).
 public class ChessGame {
 
     // Constants
@@ -84,24 +87,21 @@ public class ChessGame {
         return color == PlayerColor.WHITE ? -1 : 1;
     }
 
-    public Square[][] getBoard() {
-        return board;
+    // A read-only copy: callers can look at the board but not change it
+    public synchronized List<List<Square>> getBoard() {
+        List<List<Square>> rows = new ArrayList<>(SIZE);
+        for (Square[] row : board) {
+            rows.add(List.of(row));
+        }
+        return rows;
     }
 
-    public PlayerColor getTurn() {
+    public synchronized PlayerColor getTurn() {
         return turn;
     }
 
     public String getGameId() {
         return gameId;
-    }
-
-    public String getWhitePlayer() {
-        return whitePlayer;
-    }
-
-    public String getBlackPlayer() {
-        return blackPlayer;
     }
 
     // Which side this player is on
